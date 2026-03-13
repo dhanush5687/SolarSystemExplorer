@@ -17,13 +17,6 @@ const SPACE_COLORS = ["#ffffff", "#ffe680", "#a0c8ff", "#ff9966", "#cc99ff", "#8
 const HEART_COLORS = ["#ff3366", "#ff6688", "#ff99aa", "#ff1155", "#ff66bb", "#ffaacc"];
 const UNDERWATER_COLORS = ["#00bfff", "#00e5ff", "#40e0d0", "#7fffd4", "#87ceeb", "#1e90ff", "#00ced1"];
 
-const DOT_COLORS_BY_THEME: Record<Theme, string[]> = {
-  rainbow: RAINBOW_COLORS,
-  space: ["#ffffff", "#a0c8ff", "#ffe680", "#cc99ff"],
-  hearts: HEART_COLORS,
-  underwater: UNDERWATER_COLORS,
-};
-
 const FISH_EMOJIS = ["🐠", "🐟", "🐡", "🦈", "🐙", "🦑", "🐚", "🦐"];
 const SPACE_EMOJIS = ["⭐", "🌟", "💫", "✨", "🌙", "☄️", "🪐", "🌠"];
 const HEART_EMOJIS = ["❤️", "💕", "💖", "💗", "💓", "💝", "💞", "🌸"];
@@ -124,35 +117,143 @@ function createParticles(
   return particles;
 }
 
-interface FloatingDot {
-  id: number;
+/* ── Galaxy background ─────────────────────────────────────────── */
+
+interface GalaxyStar {
   x: number;
   y: number;
-  vy: number;
-  vx: number;
+  baseX: number;
+  baseY: number;
   size: number;
+  speed: number;
   color: string;
   opacity: number;
+  twinklePhase: number;
+  twinkleSpeed: number;
+  layer: number;
 }
 
-let dotId = 0;
-function createDot(canvasWidth: number, canvasHeight: number, theme: Theme): FloatingDot {
-  const colors = DOT_COLORS_BY_THEME[theme];
-  return {
-    id: dotId++,
-    x: Math.random() * canvasWidth,
-    y: canvasHeight + 10,
-    vy: -(0.4 + Math.random() * 1.2),
-    vx: (Math.random() - 0.5) * 0.4,
-    size: 3 + Math.random() * 7,
-    color: colors[Math.floor(Math.random() * colors.length)],
-    opacity: 0.4 + Math.random() * 0.5,
-  };
+const STAR_COLORS = [
+  "#ffffff", "#f0f8ff", "#ffe4b5", "#add8e6",
+  "#dda0dd", "#b0e0e6", "#ffd700", "#ffb6c1"
+];
+
+function seedGalaxyStars(count: number, W: number, H: number): GalaxyStar[] {
+  const stars: GalaxyStar[] = [];
+  for (let i = 0; i < count; i++) {
+    const layer = Math.floor(Math.random() * 3);
+    const x = Math.random() * W;
+    const y = Math.random() * H;
+    stars.push({
+      x,
+      y,
+      baseX: x,
+      baseY: y,
+      size: layer === 0 ? 0.5 + Math.random() * 0.8
+          : layer === 1 ? 0.9 + Math.random() * 1.2
+          : 1.4 + Math.random() * 2.0,
+      speed: layer === 0 ? 0.06 + Math.random() * 0.04
+           : layer === 1 ? 0.14 + Math.random() * 0.06
+           : 0.28 + Math.random() * 0.12,
+      color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
+      opacity: 0.3 + Math.random() * 0.7,
+      twinklePhase: Math.random() * Math.PI * 2,
+      twinkleSpeed: 0.005 + Math.random() * 0.02,
+      layer,
+    });
+  }
+  return stars;
 }
+
+function drawBackground(ctx: CanvasRenderingContext2D, W: number, H: number, theme: Theme) {
+  ctx.clearRect(0, 0, W, H);
+
+  const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+
+  if (theme === "space" || theme === "rainbow") {
+    grad.addColorStop(0, "#0d0a2a");
+    grad.addColorStop(0.5, "#080818");
+    grad.addColorStop(1, "#020208");
+  } else if (theme === "hearts") {
+    grad.addColorStop(0, "#1a0512");
+    grad.addColorStop(0.5, "#0d0308");
+    grad.addColorStop(1, "#020104");
+  } else {
+    grad.addColorStop(0, "#020d1a");
+    grad.addColorStop(0.5, "#01080e");
+    grad.addColorStop(1, "#010306");
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawNebulae(ctx: CanvasRenderingContext2D, W: number, H: number, theme: Theme, t: number) {
+  const configs =
+    theme === "hearts"
+      ? [
+          { cx: 0.3, cy: 0.4, r: 0.35, c1: "rgba(180,20,80,0.07)", c2: "transparent" },
+          { cx: 0.7, cy: 0.6, r: 0.30, c1: "rgba(220,40,100,0.05)", c2: "transparent" },
+          { cx: 0.5, cy: 0.2, r: 0.25, c1: "rgba(140,0,60,0.06)", c2: "transparent" },
+        ]
+      : theme === "underwater"
+      ? [
+          { cx: 0.25, cy: 0.5, r: 0.40, c1: "rgba(0,120,200,0.07)", c2: "transparent" },
+          { cx: 0.75, cy: 0.3, r: 0.35, c1: "rgba(0,200,180,0.05)", c2: "transparent" },
+          { cx: 0.5, cy: 0.75, r: 0.30, c1: "rgba(0,80,160,0.06)", c2: "transparent" },
+        ]
+      : [
+          { cx: 0.25, cy: 0.35, r: 0.45, c1: "rgba(80,40,160,0.09)", c2: "transparent" },
+          { cx: 0.75, cy: 0.65, r: 0.40, c1: "rgba(20,80,160,0.07)", c2: "transparent" },
+          { cx: 0.5, cy: 0.5, r: 0.55, c1: "rgba(40,0,80,0.06)", c2: "transparent" },
+        ];
+
+  configs.forEach(({ cx, cy, r, c1, c2 }, i) => {
+    const pulse = 1 + Math.sin(t * 0.0003 + i * 1.1) * 0.06;
+    const rx = (cx + Math.sin(t * 0.0001 + i) * 0.02) * W;
+    const ry = (cy + Math.cos(t * 0.00013 + i) * 0.015) * H;
+    const radius = r * Math.max(W, H) * pulse;
+    const ng = ctx.createRadialGradient(rx, ry, 0, rx, ry, radius);
+    ng.addColorStop(0, c1);
+    ng.addColorStop(1, c2);
+    ctx.fillStyle = ng;
+    ctx.fillRect(0, 0, W, H);
+  });
+}
+
+function updateAndDrawStars(
+  ctx: CanvasRenderingContext2D,
+  stars: GalaxyStar[],
+  W: number,
+  H: number,
+  now: number
+) {
+  for (const s of stars) {
+    s.y += s.speed;
+    if (s.y > H + 4) {
+      s.y = -4;
+      s.x = Math.random() * W;
+    }
+
+    const twinkle = 0.55 + 0.45 * Math.sin(now * s.twinkleSpeed + s.twinklePhase);
+    const alpha = s.opacity * twinkle;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fillStyle = s.color;
+    ctx.shadowBlur = s.layer === 2 ? 6 : 2;
+    ctx.shadowColor = s.color;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ── Particle drawing ──────────────────────────────────────────── */
 
 function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  ctx.beginPath();
   const s = size * 0.5;
+  ctx.beginPath();
   ctx.moveTo(x, y + s * 0.3);
   ctx.bezierCurveTo(x, y - s * 0.3, x - s, y - s * 0.3, x - s, y + s * 0.15);
   ctx.bezierCurveTo(x - s, y + s * 0.7, x, y + s * 1.1, x, y + s * 1.1);
@@ -177,6 +278,12 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
   }
   ctx.lineTo(x, y - outer);
   ctx.closePath();
+}
+
+function hexToRgb(hex: string): string {
+  const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!r) return "255,255,255";
+  return `${parseInt(r[1], 16)}, ${parseInt(r[2], 16)}, ${parseInt(r[3], 16)}`;
 }
 
 function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
@@ -250,22 +357,17 @@ function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
   ctx.restore();
 }
 
-function hexToRgb(hex: string): string {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return "255,255,255";
-  return `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}`;
-}
+/* ── Main component ────────────────────────────────────────────── */
 
 export function GameCanvas({ settings, isActive }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
-  const dotsRef = useRef<FloatingDot[]>([]);
+  const starsRef = useRef<GalaxyStar[]>([]);
   const rafRef = useRef<number>(0);
   const settingsRef = useRef(settings);
   const isActiveRef = useRef(isActive);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastDotSpawn = useRef(0);
 
   useEffect(() => { settingsRef.current = settings; }, [settings]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -274,8 +376,7 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
     const count = overrideEmoji
       ? settingsRef.current.perKeyCount * 4
       : settingsRef.current.perKeyCount * 5;
-    const newParticles = createParticles(x, y, settingsRef.current, count, overrideEmoji);
-    particlesRef.current.push(...newParticles);
+    particlesRef.current.push(...createParticles(x, y, settingsRef.current, count, overrideEmoji));
 
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     if (idleIntervalRef.current) { clearInterval(idleIntervalRef.current); idleIntervalRef.current = null; }
@@ -290,8 +391,7 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
     idleIntervalRef.current = setInterval(() => {
       const x = Math.random() * canvas.width;
       const y = Math.random() * canvas.height;
-      const count = settingsRef.current.perKeyCount * 3;
-      particlesRef.current.push(...createParticles(x, y, settingsRef.current, count));
+      particlesRef.current.push(...createParticles(x, y, settingsRef.current, settingsRef.current.perKeyCount * 3));
     }, 800);
   }, []);
 
@@ -299,112 +399,72 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const handleResize = () => {
+    const initCanvas = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      starsRef.current = seedGalaxyStars(320, canvas.width, canvas.height);
     };
-    handleResize();
-    window.addEventListener("resize", handleResize);
+    initCanvas();
+    window.addEventListener("resize", initCanvas);
 
-    const handleMouseDown = (e: MouseEvent) => {
-      if (!isActiveRef.current) return;
-      spawnAt(e.clientX, e.clientY);
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isActiveRef.current || e.buttons === 0) return;
-      spawnAt(e.clientX, e.clientY);
-    };
-
-    const handleTouch = (e: TouchEvent) => {
+    const onMouseDown = (e: MouseEvent) => { if (isActiveRef.current) spawnAt(e.clientX, e.clientY); };
+    const onMouseMove = (e: MouseEvent) => { if (isActiveRef.current && e.buttons) spawnAt(e.clientX, e.clientY); };
+    const onTouch = (e: TouchEvent) => {
       if (!isActiveRef.current) return;
       e.preventDefault();
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const t = e.changedTouches[i];
-        spawnAt(t.clientX, t.clientY);
-      }
+      Array.from(e.changedTouches).forEach(t => spawnAt(t.clientX, t.clientY));
     };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (!isActiveRef.current) return;
       const cvs = canvasRef.current;
       if (!cvs) return;
-
-      const keyEmoji = getKeyEmoji(e.key, e.code);
-      const x = Math.random() * cvs.width;
-      const y = Math.random() * cvs.height;
-      spawnAt(x, y, keyEmoji ?? undefined);
+      const emoji = getKeyEmoji(e.key, e.code);
+      spawnAt(Math.random() * cvs.width, Math.random() * cvs.height, emoji ?? undefined);
     };
 
-    canvas.addEventListener("mousedown", handleMouseDown);
-    canvas.addEventListener("mousemove", handleMouseMove);
-    canvas.addEventListener("touchstart", handleTouch, { passive: false });
-    canvas.addEventListener("touchmove", handleTouch, { passive: false });
-    window.addEventListener("keydown", handleKeyDown);
+    canvas.addEventListener("mousedown", onMouseDown);
+    canvas.addEventListener("mousemove", onMouseMove);
+    canvas.addEventListener("touchstart", onTouch, { passive: false });
+    canvas.addEventListener("touchmove", onTouch, { passive: false });
+    window.addEventListener("keydown", onKeyDown);
 
-    if (settings.idleDemo) {
-      idleTimerRef.current = setTimeout(() => startIdleDemo(), 3000);
-    }
+    if (settings.idleDemo) idleTimerRef.current = setTimeout(() => startIdleDemo(), 3000);
 
     const animate = (now: number) => {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      const W = canvas.width;
+      const H = canvas.height;
+      const theme = settingsRef.current.theme;
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      if (now - lastDotSpawn.current > 120) {
-        lastDotSpawn.current = now;
-        const batchSize = 1 + Math.floor(Math.random() * 2);
-        for (let i = 0; i < batchSize; i++) {
-          dotsRef.current.push(createDot(canvas.width, canvas.height, settingsRef.current.theme));
-        }
-      }
-
-      dotsRef.current = dotsRef.current.filter((dot) => {
-        dot.x += dot.vx;
-        dot.y += dot.vy;
-
-        if (dot.y < -20) return false;
-
-        ctx.save();
-        ctx.globalAlpha = dot.opacity;
-        ctx.beginPath();
-        ctx.arc(dot.x, dot.y, dot.size / 2, 0, Math.PI * 2);
-        ctx.fillStyle = dot.color;
-        ctx.fill();
-        ctx.restore();
-
-        return true;
-      });
+      drawBackground(ctx, W, H, theme);
+      drawNebulae(ctx, W, H, theme, now);
+      updateAndDrawStars(ctx, starsRef.current, W, H, now);
 
       particlesRef.current = particlesRef.current.filter((p) => {
-        const age = now - p.createdAt;
-        const progress = age / p.lifetime;
+        const progress = (now - p.createdAt) / p.lifetime;
         if (progress >= 1) return false;
-
         p.x += p.vx;
         p.y += p.vy;
         p.vy += 0.05;
         p.rotation += p.rotationSpeed;
         p.opacity = 1 - progress;
-
         drawParticle(ctx, p);
         return true;
       });
 
       rafRef.current = requestAnimationFrame(animate);
     };
-
     rafRef.current = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(rafRef.current);
-      canvas.removeEventListener("mousedown", handleMouseDown);
-      canvas.removeEventListener("mousemove", handleMouseMove);
-      canvas.removeEventListener("touchstart", handleTouch);
-      canvas.removeEventListener("touchmove", handleTouch);
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("resize", handleResize);
+      canvas.removeEventListener("mousedown", onMouseDown);
+      canvas.removeEventListener("mousemove", onMouseMove);
+      canvas.removeEventListener("touchstart", onTouch);
+      canvas.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", initCanvas);
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       if (idleIntervalRef.current) clearInterval(idleIntervalRef.current);
     };
@@ -419,7 +479,6 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
         left: 0,
         width: "100vw",
         height: "100vh",
-        background: "radial-gradient(ellipse at center, #0b1d3e 0%, #060e1f 100%)",
         cursor: isActive ? "crosshair" : "default",
         touchAction: "none",
         userSelect: "none",
