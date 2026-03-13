@@ -36,7 +36,7 @@ function App() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", overflow: "hidden", userSelect: "none" }}>
-      <GameCanvas settings={settings} isActive={isActive} />
+      <GameCanvas settings={settings} isActive={isActive} onExit={() => setIsActive(false)} />
 
       {!isActive && (
         <WelcomeOverlay
@@ -44,6 +44,28 @@ function App() {
           onStart={handleStart}
           onThemeChange={handleThemeChange}
         />
+      )}
+
+      {isActive && !showPanel && (
+        <div style={{
+          position: "fixed",
+          top: 12,
+          left: "50%",
+          transform: "translateX(-50%)",
+          zIndex: 50,
+          background: "rgba(8, 18, 38, 0.6)",
+          border: "1px solid rgba(159, 211, 255, 0.2)",
+          borderRadius: 20,
+          padding: "4px 14px",
+          color: "rgba(159, 211, 255, 0.5)",
+          fontSize: "0.7rem",
+          fontFamily: '"Trebuchet MS", sans-serif',
+          letterSpacing: "0.05em",
+          pointerEvents: "none",
+          backdropFilter: "blur(6px)",
+        }}>
+          Ctrl + Esc to exit
+        </div>
       )}
 
       {isActive && !showPanel && (

@@ -4,6 +4,7 @@ import { Particle, ParticleType, Settings, Theme } from "../types/smash";
 interface GameCanvasProps {
   settings: Settings;
   isActive: boolean;
+  onExit: () => void;
 }
 
 let nextId = 0;
@@ -374,18 +375,21 @@ function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
 
 /* ── Main component ────────────────────────────────────────────── */
 
-export function GameCanvas({ settings, isActive }: GameCanvasProps) {
+export function GameCanvas({ settings, isActive, onExit }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const starsRef = useRef<GalaxyStar[]>([]);
   const rafRef = useRef<number>(0);
   const settingsRef = useRef(settings);
   const isActiveRef = useRef(isActive);
+  const onExitRef = useRef(onExit);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastMouseSpawnRef = useRef(0);
 
   useEffect(() => { settingsRef.current = settings; }, [settings]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
+  useEffect(() => { onExitRef.current = onExit; }, [onExit]);
 
   const spawnAt = useCallback((x: number, y: number, overrideText?: string, isLetter?: boolean) => {
     const count = overrideText
@@ -422,15 +426,33 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
     initCanvas();
     window.addEventListener("resize", initCanvas);
 
-    const onMouseDown = (e: MouseEvent) => { if (isActiveRef.current) spawnAt(e.clientX, e.clientY); };
-    const onMouseMove = (e: MouseEvent) => { if (isActiveRef.current && e.buttons) spawnAt(e.clientX, e.clientY); };
+    const onMouseDown = (e: MouseEvent) => {
+      if (!isActiveRef.current) return;
+      spawnAt(e.clientX, e.clientY);
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!isActiveRef.current) return;
+      const now = performance.now();
+      if (now - lastMouseSpawnRef.current < 80) return;
+      lastMouseSpawnRef.current = now;
+      spawnAt(e.clientX, e.clientY);
+    };
+
     const onTouch = (e: TouchEvent) => {
       if (!isActiveRef.current) return;
       e.preventDefault();
       Array.from(e.changedTouches).forEach(t => spawnAt(t.clientX, t.clientY));
     };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isActiveRef.current) return;
+
+      if (e.ctrlKey && e.key === "Escape") {
+        onExitRef.current();
+        return;
+      }
+
       const cvs = canvasRef.current;
       if (!cvs) return;
       const result = getKeyResult(e.key, e.code);
