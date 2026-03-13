@@ -121,11 +121,11 @@ const LETTER_WAVES: Array<{
   spread: number;
   vy: number;
 }> = [
-  { delay: 0,    count: 4, style: "tiny",   sizeMin: 18,  sizeMax: 26,  spread: 0.9, vy: -1.2 },
-  { delay: 220,  count: 3, style: "small",  sizeMin: 38,  sizeMax: 55,  spread: 0.7, vy: -1.6 },
-  { delay: 460,  count: 2, style: "medium", sizeMin: 70,  sizeMax: 90,  spread: 0.5, vy: -1.0 },
-  { delay: 700,  count: 2, style: "large",  sizeMin: 105, sizeMax: 130, spread: 0.4, vy: -0.7 },
-  { delay: 950,  count: 1, style: "huge",   sizeMin: 150, sizeMax: 175, spread: 0.2, vy: -0.4 },
+  { delay: 0,   count: 4, style: "tiny",   sizeMin: 18,  sizeMax: 26,  spread: 0.9, vy: -1.4 },
+  { delay: 140, count: 3, style: "small",  sizeMin: 38,  sizeMax: 55,  spread: 0.7, vy: -1.8 },
+  { delay: 270, count: 2, style: "medium", sizeMin: 68,  sizeMax: 88,  spread: 0.5, vy: -1.2 },
+  { delay: 400, count: 2, style: "large",  sizeMin: 100, sizeMax: 128, spread: 0.4, vy: -0.8 },
+  { delay: 530, count: 1, style: "huge",   sizeMin: 148, sizeMax: 172, spread: 0.2, vy: -0.5 },
 ];
 
 function createLetterParticle(
