@@ -1,8 +1,122 @@
 import "@fontsource/inter";
-import { SolarSystem } from "./components/SolarSystem";
+import { useState, useCallback } from "react";
+import { GameCanvas } from "./components/GameCanvas";
+import { WelcomeOverlay } from "./components/WelcomeOverlay";
+import { ParentPanel } from "./components/ParentPanel";
+import { Settings, Theme } from "./types/smash";
+
+const DEFAULT_SETTINGS: Settings = {
+  theme: "rainbow",
+  perKeyCount: 3,
+  idleDemo: true,
+  reduceMotion: false,
+  fullEmoji: false,
+};
 
 function App() {
-  return <SolarSystem />;
+  const [isActive, setIsActive] = useState(false);
+  const [showPanel, setShowPanel] = useState(false);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+
+  const handleStart = useCallback(() => {
+    setIsActive(true);
+  }, []);
+
+  const handleThemeChange = useCallback((theme: Theme) => {
+    setSettings((prev) => ({ ...prev, theme }));
+  }, []);
+
+  const handleSettingsChange = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleCanvasClick = useCallback(() => {
+    if (isActive && showPanel) setShowPanel(false);
+  }, [isActive, showPanel]);
+
+  return (
+    <div style={{ width: "100vw", height: "100vh", overflow: "hidden", userSelect: "none" }}>
+      <GameCanvas settings={settings} isActive={isActive} />
+
+      {!isActive && (
+        <WelcomeOverlay
+          settings={settings}
+          onStart={handleStart}
+          onThemeChange={handleThemeChange}
+        />
+      )}
+
+      {isActive && !showPanel && (
+        <button
+          onClick={() => setShowPanel(true)}
+          style={{
+            position: "fixed",
+            bottom: 18,
+            right: 18,
+            zIndex: 50,
+            background: "rgba(11, 29, 51, 0.75)",
+            border: "2px solid rgba(159, 211, 255, 0.3)",
+            borderRadius: 50,
+            width: 48,
+            height: 48,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 20,
+            cursor: "pointer",
+            color: "#9fd3ff",
+            backdropFilter: "blur(8px)",
+            transition: "opacity 0.2s",
+            opacity: 0.6,
+          }}
+          onMouseOver={(e) => (e.currentTarget.style.opacity = "1")}
+          onMouseOut={(e) => (e.currentTarget.style.opacity = "0.6")}
+          title="Settings"
+        >
+          ⚙️
+        </button>
+      )}
+
+      {isActive && !showPanel && (
+        <button
+          onClick={() => setIsActive(false)}
+          style={{
+            position: "fixed",
+            bottom: 18,
+            left: 18,
+            zIndex: 50,
+            background: "rgba(11, 29, 51, 0.75)",
+            border: "2px solid rgba(159, 211, 255, 0.3)",
+            borderRadius: 50,
+            width: 48,
+            height: 48,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 18,
+            cursor: "pointer",
+            color: "#9fd3ff",
+            backdropFilter: "blur(8px)",
+            transition: "opacity 0.2s",
+            opacity: 0.5,
+          }}
+          onMouseOver={(e) => (e.currentTarget.style.opacity = "1")}
+          onMouseOut={(e) => (e.currentTarget.style.opacity = "0.5")}
+          title="Back to menu"
+        >
+          🏠
+        </button>
+      )}
+
+      {showPanel && (
+        <ParentPanel
+          settings={settings}
+          onSettingsChange={handleSettingsChange}
+          onClose={() => setShowPanel(false)}
+        />
+      )}
+    </div>
+  );
 }
 
 export default App;
