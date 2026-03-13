@@ -15,6 +15,7 @@ export interface Particle {
   emoji?: string;
   createdAt: number;
   lifetime: number;
+  letterStyle?: "tiny" | "small" | "medium" | "large" | "huge";
 }
 
 export type ParticleType =
