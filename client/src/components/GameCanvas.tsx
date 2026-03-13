@@ -13,15 +13,53 @@ const RAINBOW_COLORS = [
   "#3399ff", "#9933ff", "#ff66cc", "#ff9966",
   "#00ffcc", "#66ff66"
 ];
-
 const SPACE_COLORS = ["#ffffff", "#ffe680", "#a0c8ff", "#ff9966", "#cc99ff", "#80ffff"];
 const HEART_COLORS = ["#ff3366", "#ff6688", "#ff99aa", "#ff1155", "#ff66bb", "#ffaacc"];
 const UNDERWATER_COLORS = ["#00bfff", "#00e5ff", "#40e0d0", "#7fffd4", "#87ceeb", "#1e90ff", "#00ced1"];
+
+const DOT_COLORS_BY_THEME: Record<Theme, string[]> = {
+  rainbow: RAINBOW_COLORS,
+  space: ["#ffffff", "#a0c8ff", "#ffe680", "#cc99ff"],
+  hearts: HEART_COLORS,
+  underwater: UNDERWATER_COLORS,
+};
 
 const FISH_EMOJIS = ["🐠", "🐟", "🐡", "🦈", "🐙", "🦑", "🐚", "🦐"];
 const SPACE_EMOJIS = ["⭐", "🌟", "💫", "✨", "🌙", "☄️", "🪐", "🌠"];
 const HEART_EMOJIS = ["❤️", "💕", "💖", "💗", "💓", "💝", "💞", "🌸"];
 const RAINBOW_EMOJIS = ["🌈", "🎉", "🎊", "⭐", "💥", "✨", "🌸", "🦋"];
+
+const LETTER_EMOJIS: Record<string, string> = {
+  a: "🍎", b: "🐝", c: "🐱", d: "🐶", e: "🐘",
+  f: "🐸", g: "🦒", h: "🐹", i: "🍦", j: "🎸",
+  k: "🦘", l: "🦁", m: "🐵", n: "🌙", o: "🍊",
+  p: "🐧", q: "👸", r: "🌹", s: "🌟", t: "🐢",
+  u: "☂️", v: "🎻", w: "🐳", x: "❌", y: "🪀", z: "⚡"
+};
+
+const NUMBER_EMOJIS: Record<string, string> = {
+  "0": "0️⃣", "1": "1️⃣", "2": "2️⃣", "3": "3️⃣", "4": "4️⃣",
+  "5": "5️⃣", "6": "6️⃣", "7": "7️⃣", "8": "8️⃣", "9": "9️⃣"
+};
+
+const FUNCTION_KEY_EMOJIS: Record<string, string> = {
+  F1: "🆘", F2: "✏️", F3: "🔍", F4: "🔐", F5: "🔄",
+  F6: "🎯", F7: "🎵", F8: "🕹️", F9: "📷", F10: "🔊",
+  F11: "🖥️", F12: "🔧"
+};
+
+const ARROW_EMOJIS: Record<string, string> = {
+  ArrowUp: "⬆️", ArrowDown: "⬇️", ArrowLeft: "⬅️", ArrowRight: "➡️"
+};
+
+function getKeyEmoji(key: string, code: string): string | null {
+  const lower = key.toLowerCase();
+  if (LETTER_EMOJIS[lower]) return LETTER_EMOJIS[lower];
+  if (NUMBER_EMOJIS[key]) return NUMBER_EMOJIS[key];
+  if (FUNCTION_KEY_EMOJIS[key]) return FUNCTION_KEY_EMOJIS[key];
+  if (ARROW_EMOJIS[code]) return ARROW_EMOJIS[code];
+  return null;
+}
 
 function getThemeColors(theme: Theme): string[] {
   switch (theme) {
@@ -51,15 +89,19 @@ function getParticleType(theme: Theme, useEmoji: boolean): ParticleType {
   }
 }
 
-function createParticles(x: number, y: number, settings: Settings, count: number): Particle[] {
+function createParticles(
+  x: number, y: number, settings: Settings, count: number,
+  overrideEmoji?: string
+): Particle[] {
   const colors = getThemeColors(settings.theme);
   const emojis = getThemeEmojis(settings.theme);
   const particles: Particle[] = [];
+  const isEmojiKey = !!overrideEmoji;
 
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
     const speed = settings.reduceMotion ? 1 + Math.random() * 2 : 2 + Math.random() * 5;
-    const type = getParticleType(settings.theme, settings.fullEmoji);
+    const type: ParticleType = isEmojiKey ? "emoji" : getParticleType(settings.theme, settings.fullEmoji);
 
     particles.push({
       id: nextId++,
@@ -67,19 +109,45 @@ function createParticles(x: number, y: number, settings: Settings, count: number
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - (settings.reduceMotion ? 1 : 2),
-      size: 20 + Math.random() * 40,
+      size: isEmojiKey ? 36 + Math.random() * 28 : 20 + Math.random() * 40,
       color: colors[Math.floor(Math.random() * colors.length)],
       opacity: 1,
       rotation: Math.random() * Math.PI * 2,
       rotationSpeed: settings.reduceMotion ? 0 : (Math.random() - 0.5) * 0.1,
       type,
-      emoji: emojis[Math.floor(Math.random() * emojis.length)],
+      emoji: overrideEmoji || emojis[Math.floor(Math.random() * emojis.length)],
       createdAt: performance.now(),
-      lifetime: 1500 + Math.random() * 1000,
+      lifetime: isEmojiKey ? 2000 + Math.random() * 1000 : 1500 + Math.random() * 1000,
     });
   }
 
   return particles;
+}
+
+interface FloatingDot {
+  id: number;
+  x: number;
+  y: number;
+  vy: number;
+  vx: number;
+  size: number;
+  color: string;
+  opacity: number;
+}
+
+let dotId = 0;
+function createDot(canvasWidth: number, canvasHeight: number, theme: Theme): FloatingDot {
+  const colors = DOT_COLORS_BY_THEME[theme];
+  return {
+    id: dotId++,
+    x: Math.random() * canvasWidth,
+    y: canvasHeight + 10,
+    vy: -(0.4 + Math.random() * 1.2),
+    vx: (Math.random() - 0.5) * 0.4,
+    size: 3 + Math.random() * 7,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    opacity: 0.4 + Math.random() * 0.5,
+  };
 }
 
 function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
@@ -191,22 +259,26 @@ function hexToRgb(hex: string): string {
 export function GameCanvas({ settings, isActive }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
+  const dotsRef = useRef<FloatingDot[]>([]);
   const rafRef = useRef<number>(0);
   const settingsRef = useRef(settings);
   const isActiveRef = useRef(isActive);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastDotSpawn = useRef(0);
 
   useEffect(() => { settingsRef.current = settings; }, [settings]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
 
-  const spawnAt = useCallback((x: number, y: number) => {
-    const count = settingsRef.current.perKeyCount * 5;
-    const newParticles = createParticles(x, y, settingsRef.current, count);
+  const spawnAt = useCallback((x: number, y: number, overrideEmoji?: string) => {
+    const count = overrideEmoji
+      ? settingsRef.current.perKeyCount * 4
+      : settingsRef.current.perKeyCount * 5;
+    const newParticles = createParticles(x, y, settingsRef.current, count, overrideEmoji);
     particlesRef.current.push(...newParticles);
 
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-    if (idleIntervalRef.current) clearInterval(idleIntervalRef.current);
+    if (idleIntervalRef.current) { clearInterval(idleIntervalRef.current); idleIntervalRef.current = null; }
     idleTimerRef.current = setTimeout(() => {
       if (settingsRef.current.idleDemo) startIdleDemo();
     }, 5000);
@@ -255,11 +327,13 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isActiveRef.current) return;
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const x = Math.random() * canvas.width;
-      const y = Math.random() * canvas.height;
-      spawnAt(x, y);
+      const cvs = canvasRef.current;
+      if (!cvs) return;
+
+      const keyEmoji = getKeyEmoji(e.key, e.code);
+      const x = Math.random() * cvs.width;
+      const y = Math.random() * cvs.height;
+      spawnAt(x, y, keyEmoji ?? undefined);
     };
 
     canvas.addEventListener("mousedown", handleMouseDown);
@@ -277,6 +351,31 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
       if (!ctx) return;
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (now - lastDotSpawn.current > 120) {
+        lastDotSpawn.current = now;
+        const batchSize = 1 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < batchSize; i++) {
+          dotsRef.current.push(createDot(canvas.width, canvas.height, settingsRef.current.theme));
+        }
+      }
+
+      dotsRef.current = dotsRef.current.filter((dot) => {
+        dot.x += dot.vx;
+        dot.y += dot.vy;
+
+        if (dot.y < -20) return false;
+
+        ctx.save();
+        ctx.globalAlpha = dot.opacity;
+        ctx.beginPath();
+        ctx.arc(dot.x, dot.y, dot.size / 2, 0, Math.PI * 2);
+        ctx.fillStyle = dot.color;
+        ctx.fill();
+        ctx.restore();
+
+        return true;
+      });
 
       particlesRef.current = particlesRef.current.filter((p) => {
         const age = now - p.createdAt;
