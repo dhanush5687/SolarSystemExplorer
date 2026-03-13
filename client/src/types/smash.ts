@@ -25,7 +25,8 @@ export type ParticleType =
   | "bubble"
   | "emoji"
   | "ring"
-  | "spark";
+  | "spark"
+  | "letter";
 
 export interface Settings {
   theme: Theme;

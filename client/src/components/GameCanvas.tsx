@@ -22,19 +22,6 @@ const SPACE_EMOJIS = ["⭐", "🌟", "💫", "✨", "🌙", "☄️", "🪐", "�
 const HEART_EMOJIS = ["❤️", "💕", "💖", "💗", "💓", "💝", "💞", "🌸"];
 const RAINBOW_EMOJIS = ["🌈", "🎉", "🎊", "⭐", "💥", "✨", "🌸", "🦋"];
 
-const LETTER_EMOJIS: Record<string, string> = {
-  a: "🍎", b: "🐝", c: "🐱", d: "🐶", e: "🐘",
-  f: "🐸", g: "🦒", h: "🐹", i: "🍦", j: "🎸",
-  k: "🦘", l: "🦁", m: "🐵", n: "🌙", o: "🍊",
-  p: "🐧", q: "👸", r: "🌹", s: "🌟", t: "🐢",
-  u: "☂️", v: "🎻", w: "🐳", x: "❌", y: "🪀", z: "⚡"
-};
-
-const NUMBER_EMOJIS: Record<string, string> = {
-  "0": "0️⃣", "1": "1️⃣", "2": "2️⃣", "3": "3️⃣", "4": "4️⃣",
-  "5": "5️⃣", "6": "6️⃣", "7": "7️⃣", "8": "8️⃣", "9": "9️⃣"
-};
-
 const FUNCTION_KEY_EMOJIS: Record<string, string> = {
   F1: "🆘", F2: "✏️", F3: "🔍", F4: "🔐", F5: "🔄",
   F6: "🎯", F7: "🎵", F8: "🕹️", F9: "📷", F10: "🔊",
@@ -45,12 +32,17 @@ const ARROW_EMOJIS: Record<string, string> = {
   ArrowUp: "⬆️", ArrowDown: "⬇️", ArrowLeft: "⬅️", ArrowRight: "➡️"
 };
 
-function getKeyEmoji(key: string, code: string): string | null {
-  const lower = key.toLowerCase();
-  if (LETTER_EMOJIS[lower]) return LETTER_EMOJIS[lower];
-  if (NUMBER_EMOJIS[key]) return NUMBER_EMOJIS[key];
-  if (FUNCTION_KEY_EMOJIS[key]) return FUNCTION_KEY_EMOJIS[key];
-  if (ARROW_EMOJIS[code]) return ARROW_EMOJIS[code];
+interface KeyResult {
+  text: string;
+  isLetter: boolean;
+}
+
+function getKeyResult(key: string, code: string): KeyResult | null {
+  if (key.length === 1 && key >= "a" && key <= "z") return { text: key.toUpperCase(), isLetter: true };
+  if (key.length === 1 && key >= "A" && key <= "Z") return { text: key.toUpperCase(), isLetter: true };
+  if (key.length === 1 && key >= "0" && key <= "9") return { text: key, isLetter: true };
+  if (FUNCTION_KEY_EMOJIS[key]) return { text: FUNCTION_KEY_EMOJIS[key], isLetter: false };
+  if (ARROW_EMOJIS[code]) return { text: ARROW_EMOJIS[code], isLetter: false };
   return null;
 }
 
@@ -84,17 +76,25 @@ function getParticleType(theme: Theme, useEmoji: boolean): ParticleType {
 
 function createParticles(
   x: number, y: number, settings: Settings, count: number,
-  overrideEmoji?: string
+  overrideText?: string,
+  isLetterKey?: boolean
 ): Particle[] {
   const colors = getThemeColors(settings.theme);
   const emojis = getThemeEmojis(settings.theme);
   const particles: Particle[] = [];
-  const isEmojiKey = !!overrideEmoji;
+  const hasOverride = !!overrideText;
 
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
     const speed = settings.reduceMotion ? 1 + Math.random() * 2 : 2 + Math.random() * 5;
-    const type: ParticleType = isEmojiKey ? "emoji" : getParticleType(settings.theme, settings.fullEmoji);
+    let type: ParticleType;
+    if (isLetterKey) {
+      type = "letter";
+    } else if (hasOverride) {
+      type = "emoji";
+    } else {
+      type = getParticleType(settings.theme, settings.fullEmoji);
+    }
 
     particles.push({
       id: nextId++,
@@ -102,15 +102,17 @@ function createParticles(
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - (settings.reduceMotion ? 1 : 2),
-      size: isEmojiKey ? 36 + Math.random() * 28 : 20 + Math.random() * 40,
+      size: isLetterKey ? 48 + Math.random() * 32
+          : hasOverride ? 36 + Math.random() * 28
+          : 20 + Math.random() * 40,
       color: colors[Math.floor(Math.random() * colors.length)],
       opacity: 1,
-      rotation: Math.random() * Math.PI * 2,
-      rotationSpeed: settings.reduceMotion ? 0 : (Math.random() - 0.5) * 0.1,
+      rotation: 0,
+      rotationSpeed: isLetterKey ? 0 : (settings.reduceMotion ? 0 : (Math.random() - 0.5) * 0.1),
       type,
-      emoji: overrideEmoji || emojis[Math.floor(Math.random() * emojis.length)],
+      emoji: overrideText || emojis[Math.floor(Math.random() * emojis.length)],
       createdAt: performance.now(),
-      lifetime: isEmojiKey ? 2000 + Math.random() * 1000 : 1500 + Math.random() * 1000,
+      lifetime: hasOverride || isLetterKey ? 2200 + Math.random() * 800 : 1500 + Math.random() * 1000,
     });
   }
 
@@ -292,7 +294,20 @@ function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
   ctx.translate(p.x, p.y);
   ctx.rotate(p.rotation);
 
-  if (p.type === "emoji" && p.emoji) {
+  if (p.type === "letter" && p.emoji) {
+    const sz = p.size;
+    ctx.font = `900 ${sz}px "Trebuchet MS", "Arial Rounded MT Bold", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowBlur = sz * 0.4;
+    ctx.shadowColor = p.color;
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.emoji, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = sz * 0.04;
+    ctx.strokeText(p.emoji, 0, 0);
+  } else if (p.type === "emoji" && p.emoji) {
     ctx.font = `${p.size}px serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -372,11 +387,11 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
   useEffect(() => { settingsRef.current = settings; }, [settings]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
 
-  const spawnAt = useCallback((x: number, y: number, overrideEmoji?: string) => {
-    const count = overrideEmoji
+  const spawnAt = useCallback((x: number, y: number, overrideText?: string, isLetter?: boolean) => {
+    const count = overrideText
       ? settingsRef.current.perKeyCount * 4
       : settingsRef.current.perKeyCount * 5;
-    particlesRef.current.push(...createParticles(x, y, settingsRef.current, count, overrideEmoji));
+    particlesRef.current.push(...createParticles(x, y, settingsRef.current, count, overrideText, isLetter));
 
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     if (idleIntervalRef.current) { clearInterval(idleIntervalRef.current); idleIntervalRef.current = null; }
@@ -418,8 +433,14 @@ export function GameCanvas({ settings, isActive }: GameCanvasProps) {
       if (!isActiveRef.current) return;
       const cvs = canvasRef.current;
       if (!cvs) return;
-      const emoji = getKeyEmoji(e.key, e.code);
-      spawnAt(Math.random() * cvs.width, Math.random() * cvs.height, emoji ?? undefined);
+      const result = getKeyResult(e.key, e.code);
+      const x = Math.random() * cvs.width;
+      const y = Math.random() * cvs.height;
+      if (result) {
+        spawnAt(x, y, result.text, result.isLetter);
+      } else {
+        spawnAt(x, y);
+      }
     };
 
     canvas.addEventListener("mousedown", onMouseDown);
