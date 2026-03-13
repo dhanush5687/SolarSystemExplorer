@@ -35,4 +35,5 @@ export interface Settings {
   idleDemo: boolean;
   reduceMotion: boolean;
   fullEmoji: boolean;
+  muted: boolean;
 }

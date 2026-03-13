@@ -1,9 +1,13 @@
+import { useRef } from "react";
 import { Settings, Theme } from "../types/smash";
 
 interface ParentPanelProps {
   settings: Settings;
   onSettingsChange: (s: Partial<Settings>) => void;
   onClose: () => void;
+  customMusicName: string | null;
+  onMusicUpload: (file: File) => void;
+  onMusicClear: () => void;
 }
 
 const themes: { id: Theme; emoji: string; label: string }[] = [
@@ -37,6 +41,7 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: bool
           position: "relative",
           transition: "all 0.2s",
           padding: 0,
+          flexShrink: 0,
         }}
       >
         <div
@@ -56,13 +61,23 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: bool
   );
 }
 
-export function ParentPanel({ settings, onSettingsChange, onClose }: ParentPanelProps) {
+export function ParentPanel({ settings, onSettingsChange, onClose, customMusicName, onMusicUpload, onMusicClear }: ParentPanelProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen?.();
     } else {
       document.exitFullscreen?.();
     }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && file.type.startsWith("audio/")) {
+      onMusicUpload(file);
+    }
+    e.target.value = "";
   };
 
   return (
@@ -90,7 +105,7 @@ export function ParentPanel({ settings, onSettingsChange, onClose }: ParentPanel
           color: "#f3f7ff",
           fontFamily: '"Trebuchet MS", "Segoe UI", sans-serif',
           boxShadow: "0 0 40px rgba(80,160,255,0.15)",
-          maxHeight: "80vh",
+          maxHeight: "85vh",
           overflowY: "auto",
         }}
       >
@@ -178,6 +193,86 @@ export function ParentPanel({ settings, onSettingsChange, onClose }: ParentPanel
           onChange={(v) => onSettingsChange({ fullEmoji: v })}
           label="😀 Use full emoji mode"
         />
+
+        <div style={{ borderBottom: "1px solid rgba(159,211,255,0.1)", paddingBottom: 12, marginBottom: 4 }}>
+          <Toggle
+            value={settings.muted}
+            onChange={(v) => onSettingsChange({ muted: v })}
+            label={settings.muted ? "🔇 Music muted" : "🎵 Music on"}
+          />
+        </div>
+
+        <div style={{ padding: "14px 0", borderBottom: "1px solid rgba(159,211,255,0.1)" }}>
+          <p style={{ margin: "0 0 10px", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.1em", color: "#5a90b0", textTransform: "uppercase" }}>
+            🎶 Background music
+          </p>
+
+          {customMusicName ? (
+            <div style={{
+              background: "rgba(30, 90, 180, 0.2)",
+              border: "1px solid rgba(159,211,255,0.25)",
+              borderRadius: 10,
+              padding: "8px 12px",
+              marginBottom: 8,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+            }}>
+              <span style={{ color: "#9fd3ff", fontSize: "0.82rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                ♪ {customMusicName}
+              </span>
+              <button
+                onClick={onMusicClear}
+                style={{
+                  background: "rgba(255,80,80,0.2)",
+                  border: "1px solid rgba(255,100,100,0.4)",
+                  borderRadius: 6,
+                  color: "#ffaaaa",
+                  padding: "3px 8px",
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  fontSize: "0.75rem",
+                  flexShrink: 0,
+                }}
+              >
+                ✕ Remove
+              </button>
+            </div>
+          ) : (
+            <p style={{ margin: "0 0 8px", fontSize: "0.78rem", color: "#5a7890" }}>
+              Using default music. Upload your own MP3 below.
+            </p>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/mp3,audio/mpeg,audio/*"
+            style={{ display: "none" }}
+            onChange={handleFileChange}
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            style={{
+              width: "100%",
+              padding: "10px",
+              background: "rgba(30,80,160,0.25)",
+              border: "2px dashed rgba(159,211,255,0.35)",
+              borderRadius: 10,
+              color: "#9fd3ff",
+              fontSize: "0.85rem",
+              fontFamily: "inherit",
+              cursor: "pointer",
+              fontWeight: 600,
+              transition: "all 0.2s",
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.background = "rgba(30,80,160,0.4)")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "rgba(30,80,160,0.25)")}
+          >
+            📂 {customMusicName ? "Replace song" : "Upload MP3"}
+          </button>
+        </div>
 
         <button
           onClick={handleFullscreen}

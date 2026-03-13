@@ -1,5 +1,5 @@
 import "@fontsource/inter";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { GameCanvas } from "./components/GameCanvas";
 import { WelcomeOverlay } from "./components/WelcomeOverlay";
 import { ParentPanel } from "./components/ParentPanel";
@@ -11,12 +11,16 @@ const DEFAULT_SETTINGS: Settings = {
   idleDemo: true,
   reduceMotion: false,
   fullEmoji: false,
+  muted: false,
 };
 
 function App() {
   const [isActive, setIsActive] = useState(false);
   const [showPanel, setShowPanel] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [customMusicUrl, setCustomMusicUrl] = useState<string | null>(null);
+  const [customMusicName, setCustomMusicName] = useState<string | null>(null);
+  const prevBlobRef = useRef<string | null>(null);
 
   const handleStart = useCallback(() => {
     setIsActive(true);
@@ -30,13 +34,33 @@ function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const handleMusicUpload = useCallback((file: File) => {
+    if (prevBlobRef.current) URL.revokeObjectURL(prevBlobRef.current);
+    const url = URL.createObjectURL(file);
+    prevBlobRef.current = url;
+    setCustomMusicUrl(url);
+    setCustomMusicName(file.name.replace(/\.[^.]+$/, ""));
+  }, []);
+
+  const handleMusicClear = useCallback(() => {
+    if (prevBlobRef.current) URL.revokeObjectURL(prevBlobRef.current);
+    prevBlobRef.current = null;
+    setCustomMusicUrl(null);
+    setCustomMusicName(null);
+  }, []);
+
   const handleCanvasClick = useCallback(() => {
     if (isActive && showPanel) setShowPanel(false);
   }, [isActive, showPanel]);
 
   return (
     <div style={{ width: "100vw", height: "100vh", overflow: "hidden", userSelect: "none" }}>
-      <GameCanvas settings={settings} isActive={isActive} onExit={() => setIsActive(false)} />
+      <GameCanvas
+        settings={settings}
+        isActive={isActive}
+        onExit={() => setIsActive(false)}
+        customMusicUrl={customMusicUrl}
+      />
 
       {!isActive && (
         <WelcomeOverlay
@@ -135,6 +159,9 @@ function App() {
           settings={settings}
           onSettingsChange={handleSettingsChange}
           onClose={() => setShowPanel(false)}
+          customMusicName={customMusicName}
+          onMusicUpload={handleMusicUpload}
+          onMusicClear={handleMusicClear}
         />
       )}
     </div>

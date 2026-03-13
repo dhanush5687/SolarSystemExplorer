@@ -5,6 +5,7 @@ interface GameCanvasProps {
   settings: Settings;
   isActive: boolean;
   onExit: () => void;
+  customMusicUrl?: string | null;
 }
 
 let nextId = 0;
@@ -457,7 +458,7 @@ function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
 
 /* ── Main component ────────────────────────────────────────────── */
 
-export function GameCanvas({ settings, isActive, onExit }: GameCanvasProps) {
+export function GameCanvas({ settings, isActive, onExit, customMusicUrl }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const starsRef = useRef<GalaxyStar[]>([]);
@@ -476,22 +477,33 @@ export function GameCanvas({ settings, isActive, onExit }: GameCanvasProps) {
   useEffect(() => { onExitRef.current = onExit; }, [onExit]);
 
   useEffect(() => {
-    const music = new Audio("/sounds/background.mp3");
+    const src = customMusicUrl ?? "/sounds/background.mp3";
+    const old = musicRef.current;
+    const wasPlaying = old ? !old.paused : false;
+    if (old) { old.pause(); old.src = ""; }
+
+    const music = new Audio(src);
     music.loop = true;
     music.volume = 0.35;
+    music.muted = settings.muted;
     musicRef.current = music;
+
+    if (isActive && wasPlaying) music.play().catch(() => {});
     return () => { music.pause(); music.src = ""; };
-  }, []);
+  }, [customMusicUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!musicRef.current) return;
-    if (isActive) {
+    if (isActive && !settings.muted) {
+      musicRef.current.muted = false;
       musicRef.current.play().catch(() => {});
-    } else {
+    } else if (!isActive) {
       musicRef.current.pause();
       musicRef.current.currentTime = 0;
+    } else {
+      musicRef.current.muted = true;
     }
-  }, [isActive]);
+  }, [isActive, settings.muted]);
 
   const resetIdleTimer = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
